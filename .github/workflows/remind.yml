@@ -6,15 +6,33 @@ on:
     - cron: '47 16 * * *'
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
 jobs:
   remind:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # Не отправлять второй раз за день: опоздавший запуск по расписанию или повторный ручной
+      - name: Уже отправляли сегодня?
+        id: dedup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          today=$(date -u +%F)
+          sent=$(gh run list -R "$GITHUB_REPOSITORY" -w remind.yml -s success --limit 20 \
+            --json databaseId,createdAt \
+            --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID and (.createdAt | startswith(\"$today\")))] | length")
+          echo "Успешных запусков сегодня: $sent"
+          echo "skip=$([ "$sent" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
+        if: steps.dedup.outputs.skip != 'true'
         with:
           node-version: 22
       - run: node send.mjs
+        if: steps.dedup.outputs.skip != 'true'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
