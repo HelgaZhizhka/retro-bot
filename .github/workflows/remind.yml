@@ -1,0 +1,20 @@
+name: Вечерний чек-ин
+
+on:
+  schedule:
+    # Время в UTC: 17:00 UTC = 18:00 Варшава, 20:00 Москва и Минск
+    - cron: '0 17 * * *'
+  workflow_dispatch:
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node send.mjs
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
