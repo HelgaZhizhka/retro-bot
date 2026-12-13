@@ -1,6 +1,6 @@
 // Отправляет вечернее напоминание в группу Telegram.
 // Переменные окружения: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID; DRY_RUN=1 — только показать.
-import { readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 
 const config = JSON.parse(readFileSync(new URL('./config.json', import.meta.url), 'utf8'));
 const today = process.env.TODAY ?? new Date().toISOString().slice(0, 10);
@@ -38,3 +38,4 @@ if (!result.ok) {
   process.exit(1);
 }
 console.log(`${today}: отправлено`);
+if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, 'sent=true\n');
