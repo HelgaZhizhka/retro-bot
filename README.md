@@ -47,3 +47,17 @@ TODAY=2026-12-30 node send.mjs
 - запуск по расписанию отправляет, только если сейчас 16:30–19:59 UTC (17:30–20:59 Варшава, 19:30–22:59 Москва); опоздавший запуск молчит;
 - запуск, который отправил сообщение, оставляет артефакт `sent-<дата>` (хранится 3 дня); остальные запуски в тот же день видят его и молчат;
 - ручной запуск (Run workflow) окно не проверяет, но дубль за день тоже не отправит.
+
+## Запуск через Cloudflare
+
+10–14.12.2026 расписание GitHub срабатывало с опозданием около 14 часов: вечерние запуски приходили на следующее утро. Поэтому задачу каждый вечер запускает Cloudflare Worker (`cloudflare/worker.js`) — у Cloudflare Cron Triggers работают точно, в UTC. Воркер только нажимает «Run workflow» через API GitHub; пропуски, каникулы и защита от дублей остаются здесь. Расписание GitHub оставлено запасным: опоздавшие утренние запуски молчат из-за вечернего окна.
+
+Настройка:
+
+1. GitHub → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token. Repository access: только `retro-bot`. Permissions → Repository → Actions: Read and write. Срок — до конца курса.
+2. Cloudflare → Workers & Pages → создать Worker, вставить код из `cloudflare/worker.js`, Deploy.
+3. Worker → Settings → Variables and Secrets → Add → тип Secret, имя `GITHUB_TOKEN`, значение — токен из шага 1 → Deploy.
+4. Worker → Settings → Triggers → Cron Triggers → добавить `47 16 * * *`.
+5. Проверка: Settings → Trigger Events → View events (последние запуски воркера) и вкладка Actions здесь.
+
+Cron в UTC: после перехода на летнее время (28.03.2027) `47 16` станет 18:47 по Варшаве — поменять на `47 15`. Токен истекает — в срок продлить и заменить секрет.
