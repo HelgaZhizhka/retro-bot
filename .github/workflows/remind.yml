@@ -1,19 +1,15 @@
 name: Вечерний чек-ин
 
 on:
-  schedule:
-    # Время в UTC: 16:47 UTC = 17:47 Варшава, 19:47 Москва и Минск. Не ровный час: в начале часа у GitHub пик нагрузки, запуски задерживаются и теряются.
-    # 17:17 и 17:47 UTC — запасные: если основной запуск потеряется. Отправит только первый, остальные увидят отметку sent-<дата> и промолчат.
-    - cron: '47 16 * * *'
-    - cron: '17 17 * * *'
-    - cron: '47 17 * * *'
+  # Запускает Cloudflare Worker (cloudflare/worker.js) каждый вечер в 16:47 UTC через API GitHub.
+  # Своё расписание (schedule) убрано 15.12.2026: GitHub выполнял его с опозданием ~14 часов.
   workflow_dispatch:
 
 permissions:
   contents: read
   actions: read
 
-# Запуски идут строго по очереди, чтобы проверка «уже отправляли сегодня?» видела предыдущий
+# Запуски идут строго по очереди, чтобы проверка «уже отправляли сегодня?» видела предыдущий (на случай двойного ручного запуска)
 concurrency:
   group: remind
   cancel-in-progress: false
@@ -23,8 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Запуск по расписанию отправляет только вечером: GitHub может запустить задачу с опозданием на много часов
-      # (13.12 вчерашние запуски пришли в 06:39 UTC, утром). Ручной запуск окно не проверяет.
       # Второй раз за день не отправлять: признак отправки — артефакт sent-<дата>, его создаёт только запуск, который реально отправил.
       - name: Отправлять сейчас?
         id: dedup
@@ -32,12 +26,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           today=$(date -u +%F)
-          now=$(date -u +%H%M)
-          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && { [ "$now" -lt 1630 ] || [ "$now" -gt 1959 ]; }; then
-            echo "Сейчас $now UTC — вне вечернего окна 16:30–19:59 UTC, запуск опоздал, не отправляю"
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
           sent=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=sent-$today" --jq '.total_count')
           echo "Отправок сегодня ($today): $sent"
           echo "skip=$([ "$sent" -gt 0 ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
